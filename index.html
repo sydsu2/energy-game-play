@@ -23,7 +23,7 @@ from pathlib import Path
 # do not rename
 async def custom_site():
     import embed
-    platform.document.body.style.background = "#7f7f7f"
+    platform.document.body.style.background = "#f2f5f1"
 
     platform.window.transfer.hidden = true
     platform.window.canvas.style.visibility = "visible"
@@ -39,12 +39,12 @@ async def custom_site():
     # unpack filesystem from compressed archive into work dir
     if platform.window.location.host.find('.itch.zone')>0:
         import zipfile
-        async with platform.fopen("game.apk", "rb") as archive:
+        async with platform.fopen("game.apk?v=4bfdf4a8de69", "rb") as archive:
             with zipfile.ZipFile(archive) as zip_ref:
                 zip_ref.extractall(appdir.as_posix())
     else:
         import tarfile
-        async with platform.fopen("game.tar.gz", "rb") as archive:
+        async with platform.fopen("game.tar.gz?v=4bfdf4a8de69", "rb") as archive:
             tar = tarfile.open(fileobj=archive, mode="r:gz")
             tar.extractall(path=appdir.as_posix(), filter='tar')
             tar.close()
@@ -433,6 +433,74 @@ frameborder="1"
     }
 
     </script>
+
+<style>
+  html, body { background: #f2f5f1 !important; }
+  #game-view-controls {
+    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 2147483647; display: flex; gap: 6px; padding: 6px;
+    background: #ffffffed; border: 1px solid #dce5dc; border-radius: 12px;
+    box-shadow: 0 2px 12px #203c3412; white-space: nowrap;
+    font: 14px Arial, sans-serif;
+  }
+  #game-view-controls button {
+    border: 0; border-radius: 7px; padding: 8px 11px;
+    background: #edf2ec; color: #203c34; font: inherit; cursor: pointer;
+  }
+  #game-view-controls button[aria-pressed="true"] { background: #22694e; color: white; }
+  #game-view-controls button:focus-visible { outline: 2px solid #22694e; outline-offset: 2px; }
+</style>
+<nav id="game-view-controls" aria-label="Game display">
+  <button id="game-fit" type="button">Fit screen</button>
+  <button id="game-actual" type="button">100% size</button>
+  <button id="game-fullscreen" type="button">Full screen</button>
+</nav>
+<script>
+(() => {
+  const canvas = document.getElementById('canvas');
+  const fit = document.getElementById('game-fit');
+  const actual = document.getElementById('game-actual');
+  const full = document.getElementById('game-fullscreen');
+  const requestFullscreen = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+  full.hidden = !requestFullscreen;
+  let mode = window.innerWidth < 900 ? 'actual' : 'fit';
+
+  function layoutGame() {
+    const scale = mode === 'actual' ? 1 : Math.min(
+      (window.innerWidth - 16) / 1280, (window.innerHeight - 72) / 800, 1.5);
+    const width = Math.round(1280 * Math.max(0.1, scale));
+    const height = Math.round(800 * Math.max(0.1, scale));
+    const left = Math.max(8, Math.round((window.innerWidth - width) / 2));
+    const top = 60;
+    const styles = {width: width + 'px', height: height + 'px', left: left + 'px',
+      top: top + 'px', right: 'auto', bottom: 'auto', margin: '0px', position: 'absolute'};
+    for (const [key, value] of Object.entries(styles)) {
+      if (canvas.style.getPropertyValue(key) !== value || canvas.style.getPropertyPriority(key) !== 'important') {
+        canvas.style.setProperty(key, value, 'important');
+      }
+    }
+    document.body.style.minWidth = mode === 'actual' ? '1296px' : '0px';
+    document.body.style.minHeight = (top + height + 12) + 'px';
+    fit.setAttribute('aria-pressed', String(mode === 'fit'));
+    actual.setAttribute('aria-pressed', String(mode === 'actual'));
+    full.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? 'Exit full screen' : 'Full screen';
+  }
+  fit.addEventListener('click', () => { mode = 'fit'; layoutGame(); });
+  actual.addEventListener('click', () => { mode = 'actual'; layoutGame(); });
+  full.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+    else if (requestFullscreen) await requestFullscreen.call(document.documentElement);
+    mode = 'fit'; layoutGame();
+  });
+  window.addEventListener('resize', layoutGame);
+  document.addEventListener('fullscreenchange', layoutGame);
+  document.addEventListener('webkitfullscreenchange', layoutGame);
+  // Pygbag adjusts canvas styles at startup; preserve the player's chosen display mode.
+  new MutationObserver(layoutGame).observe(canvas, {attributes: true, attributeFilter: ['width', 'height', 'style']});
+  layoutGame();
+})();
+</script>
 
 </body>
 </html>
